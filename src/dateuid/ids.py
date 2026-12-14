@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import re
 import uuid
 from typing import Union
 
@@ -99,3 +101,36 @@ class KSUID(Codec):
 
     def format(self, n: int) -> str:
         return self.base62.to_str(n)
+
+
+class ElasticsearchId(Codec):
+    """Elasticsearch auto-generated ``_id`` (Flake ID, 20-char base64url).
+
+    The 15 raw bytes are a shuffled mix of a 48-bit unix-ms timestamp, a 24-bit
+    sequence number and a 6-byte MAC; see ``TimeBasedUUIDGenerator``. Only
+    auto-generated ids qualify, not ids you supplied yourself. The canonical
+    form here is ``timestamp | sequence | mac``.
+    """
+
+    per_day, ts_bits, rest_bits = MS_DAY, 48, 72
+    pattern = re.compile(r"[A-Za-z0-9_-]{20}")
+
+    def parse(self, value: str) -> int:
+        s = value.strip()
+        if not self.pattern.fullmatch(s):
+            raise ValueError(f"not an Elasticsearch auto-generated _id: {value!r}")
+        b = base64.urlsafe_b64decode(s)  # 20 chars -> 15 bytes, no padding needed
+        seq = b[0] | b[13] << 8 | b[1] << 16
+        ts = b[14] | b[12] << 8 | b[2] << 16 | b[3] << 24 | b[4] << 32 | b[5] << 40
+        mac = int.from_bytes(b[6:12], "big")
+        return ts << 72 | seq << 48 | mac
+
+    def format(self, n: int) -> str:
+        ts = n >> 72
+        seq = (n >> 48) & 0xFFFFFF
+        b = bytearray(15)
+        b[0], b[1] = seq & 0xFF, seq >> 16
+        b[2], b[3], b[4], b[5] = (ts >> 16) & 0xFF, (ts >> 24) & 0xFF, (ts >> 32) & 0xFF, ts >> 40
+        b[6:12] = (n & ((1 << 48) - 1)).to_bytes(6, "big")
+        b[12], b[13], b[14] = (ts >> 8) & 0xFF, (seq >> 8) & 0xFF, ts & 0xFF
+        return base64.urlsafe_b64encode(bytes(b)).decode()

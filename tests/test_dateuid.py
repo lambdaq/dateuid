@@ -95,3 +95,44 @@ def test_objectid_out_of_range():
         du.to_objectid("21070101-00000" + "0" * 16)
     with pytest.raises(ValueError):
         du.from_objectid("abc")
+
+
+def _es_reference(ts, seq, mac):
+    """Independent transcription of Elasticsearch's TimeBasedUUIDGenerator."""
+    import base64
+
+    b = bytes([
+        seq & 0xFF, (seq >> 16) & 0xFF,
+        (ts >> 16) & 0xFF, (ts >> 24) & 0xFF, (ts >> 32) & 0xFF, (ts >> 40) & 0xFF,
+        *mac,
+        (ts >> 8) & 0xFF, (seq >> 8) & 0xFF, ts & 0xFF,
+    ])
+    return base64.urlsafe_b64encode(b).decode().rstrip("=")
+
+
+def test_esid():
+    from datetime import datetime, timezone
+
+    ts = int(datetime(2024, 3, 5, 12, 30, 15, 123000, tzinfo=timezone.utc).timestamp() * 1000)
+    mac = bytes.fromhex("0a1b2c3d4e5f")
+    es = _es_reference(ts, 0xABCDEF, mac)
+    s = du.from_esid(es)
+    assert du.parse_date(s).isoformat() == "2024-03-05"
+    assert s.endswith("abcdef0a1b2c3d4e5f")
+    assert du.to_esid(s) == es
+
+
+def test_esid_roundtrip_random():
+    for _ in range(2000):
+        es = _es_reference(
+            int.from_bytes(os.urandom(6), "big") % (1 << 45),
+            int.from_bytes(os.urandom(3), "big"),
+            os.urandom(6),
+        )
+        assert du.to_esid(du.from_esid(es)) == es
+
+
+def test_esid_bad():
+    for bad in ("short", "!" * 20, "a" * 21):
+        with pytest.raises(ValueError):
+            du.from_esid(bad)

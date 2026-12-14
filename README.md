@@ -26,6 +26,10 @@ chronologically. The date is always **UTC**.
 | ULID       | `from_ulid` / `to_ulid`            | 7 + 20    |
 | Snowflake  | `from_snowflake` / `to_snowflake`  | 7 + 6 (pass `epoch_ms` if not Twitter's) |
 | KSUID      | `from_ksuid` / `to_ksuid`          | 5 + 32    |
+| Elasticsearch `_id` | `from_esid` / `to_esid`   | 7 + 18    |
+
+Elasticsearch: only auto-generated `_id`s (20-char base64url Flake IDs) carry a timestamp; ids you
+supplied yourself do not. Stored as `timestamp | sequence | MAC`, reversible to the exact original.
 
 `dateuid.parse_date(s)` returns the `datetime.date` prefix. Decoding validates strictly and
 raises `ValueError` on malformed input. Zero dependencies.
@@ -34,7 +38,7 @@ The string does not record which id type it came from; use the matching `to_*` f
 
 ## Classes
 
-Each id type is a `Codec` subclass (`ObjectId`, `UUID7`, `ULID`, `Snowflake`, `KSUID`) with
+Each id type is a `Codec` subclass (`ObjectId`, `UUID7`, `ULID`, `Snowflake`, `KSUID`, `ElasticsearchId`) with
 `encode(native) -> str` and `decode(str) -> native`. The `from_*`/`to_*` functions are shortcuts.
 Add a new id type by subclassing `dateuid.Codec` and setting `per_day`, `ts_bits`, `rest_bits`
 (and `epoch`), then implementing `parse`/`format`.
