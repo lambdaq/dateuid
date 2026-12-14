@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "dateuid"
+version = "0.1.0"
+description = "Date prefixed unique id: lossless YYYYMMDD-HEX form of BSON ObjectId, UUIDv7, ULID, Snowflake, KSUID."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+authors = [{ name = "lambdaq", email = "lambdaq@gmail.com" }]
+keywords = ["objectid", "bson", "uuid7", "ulid", "snowflake", "ksuid", "id"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.urls]
+Homepage = "https://github.com/lambdaq/dateuid"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dateuid"]
